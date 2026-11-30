@@ -11,6 +11,11 @@ type CreateInvoiceItem = {
   amount: number;
 };
 
+function parseLocalDate(input: string): Date {
+  const [y, m, d] = input.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
 type CreateInvoiceInput = {
   issuerId: number;
   clientId: number | null;
@@ -82,7 +87,7 @@ export async function createInvoice(input: CreateInvoiceInput) {
 
   const subtotal = items.reduce((acc, it) => acc + it.amount, 0);
   const total = subtotal * (1 + input.ivaPercent / 100);
-  const date = new Date(input.date);
+  const date = parseLocalDate(input.date);
 
   let invoice;
   let attempts = 0;
@@ -238,7 +243,7 @@ export async function updateInvoice(
 
   const subtotal = items.reduce((acc, it) => acc + it.amount, 0);
   const total = subtotal * (1 + input.ivaPercent / 100);
-  const date = new Date(input.date);
+  const date = parseLocalDate(input.date);
 
   await prisma.invoiceItem.deleteMany({
     where: { invoiceId: id },
