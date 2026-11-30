@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import type { Prisma } from "@/generated/prisma/client";
 import { formatInvoiceNumber } from "@/lib/format";
 import { deleteInvoicePdf, renderInvoicePdfToFile } from "@/lib/pdf/render";
 import { prisma } from "@/lib/prisma";
@@ -34,7 +35,9 @@ type CreateInvoiceInput = {
 
 async function nextInvoiceNumber(): Promise<string> {
   const result = await prisma.$transaction(async (tx) => {
-    const [{ maxNumber }] = await tx.$queryRaw<[{ maxNumber: string | null }]>`SELECT MAX(CAST(number AS INTEGER)) as maxNumber FROM Invoice`;
+    const [{ maxNumber }] = await tx.$queryRaw<
+      [{ maxNumber: string | null }]
+    >`SELECT MAX(CAST(number AS INTEGER)) as maxNumber FROM Invoice`;
     const lastN = maxNumber ? Number(maxNumber) : 0;
     return formatInvoiceNumber(lastN + 1);
   });
@@ -89,7 +92,9 @@ export async function createInvoice(input: CreateInvoiceInput) {
   const total = subtotal * (1 + input.ivaPercent / 100);
   const date = parseLocalDate(input.date);
 
-  let invoice;
+  let invoice:
+    | Prisma.InvoiceGetPayload<{ include: { items: true } }>
+    | undefined;
   let attempts = 0;
 
   while (!invoice && attempts < 5) {
@@ -190,7 +195,7 @@ export async function createInvoice(input: CreateInvoiceInput) {
 
 export async function updateInvoice(
   id: number,
-  input: Omit<CreateInvoiceInput, "items"> & { items: CreateInvoiceItem[] }
+  input: Omit<CreateInvoiceInput, "items"> & { items: CreateInvoiceItem[] },
 ) {
   const existing = await prisma.invoice.findUnique({
     where: { id },
